@@ -23,6 +23,10 @@ import {
   Film,
   House,
   Heart,
+  Pill,
+  ShoppingCart,
+  Music,
+  Settings,
   Book,
   Shapes,
   Briefcase,
@@ -37,7 +41,6 @@ import {
   type Goal,
   type Data,
   empty,
-  demo,
   monthly,
   money,
   sum,
@@ -48,14 +51,27 @@ import {
 } from "./finance";
 const tabs = ["Overview", "Transactions", "Budgets", "Goals", "Reports"],
   icons = [LayoutGrid, ArrowLeftRight, ChartPie, Target, ChartColumn],
-  cats = [Utensils, ShoppingBag, Car, Zap, Film, House, Heart, Book, Shapes];
+  cats = [
+    Utensils,
+    ShoppingBag,
+    Car,
+    Zap,
+    Film,
+    House,
+    Pill,
+    Book,
+    Shapes,
+    ShoppingCart,
+    Music,
+    Heart,
+  ];
 const monthName = (m: string, short = false) =>
   new Date(m + "-01T12:00Z").toLocaleDateString("en-IN", {
     month: short ? "short" : "long",
     year: short ? undefined : "numeric",
     timeZone: "UTC",
   });
-const api = "/api/ledger";
+import { readLedger, writeLedger, parseBackup } from "./storage";
 export default function Home() {
   const [now, setNow] = useState(""),
     [month, setMonth] = useState(""),
@@ -63,7 +79,7 @@ export default function Home() {
       revision: 0,
       data: null,
     }),
-    [status, msg] = useState("Connecting…"),
+    [status, msg] = useState(""),
     [busy, lock] = useState(false),
     [page, go] = useState(0),
     [modal, open] = useState(""),
@@ -79,36 +95,26 @@ export default function Home() {
     writing = useRef(false);
   useEffect(() => {
     setMonth(today().slice(0, 7));
-    async function refresh() {
+    function refresh() {
       setNow(today());
-      if (document.hidden || writing.current) return;
       try {
-        const res = await fetch(api, { cache: "no-store" });
-        if (!res.ok)
-          throw Error(
-            res.status === 401 ? "Sign in required" : "Sync unavailable",
-          );
-        const r = (await res.json()) as typeof record;
-        if (!writing.current) {
-          set((old) => (r.revision > old.revision ? r : old));
-          msg("");
-        }
-      } catch (e: any) {
-        msg(e.message);
+        set(readLedger(localStorage));
+        msg("");
+      } catch {
+        msg("Storage unavailable. Enable browser storage to save changes.");
       }
     }
     refresh();
-    const timer = setInterval(refresh, 5000);
+    window.addEventListener("storage", refresh);
     window.addEventListener("focus", refresh);
     return () => {
-      clearInterval(timer);
+      window.removeEventListener("storage", refresh);
       window.removeEventListener("focus", refresh);
     };
   }, []);
   if (!now || !month) return <main>Opening Mintflow…</main>;
-  const sample = !record.data,
-    data = record.data || demo(now.slice(0, 7)),
-    base = record.data || empty;
+  const data = record.data || empty,
+    base = data;
   const rows = monthly(data, month),
     inc = sum(rows, true),
     out = sum(rows),
@@ -120,7 +126,7 @@ export default function Home() {
       const r = monthly(data, m);
       return [sum(r, true), sum(r)];
     });
-  const max = Math.max(100, ...series.flat()),
+  const max = Math.max(...series.flat()) || 2000000,
     step = 10 ** Math.floor(Math.log10(max / 4)),
     cap = Math.ceil(max / 4 / step) * step * 4;
   const spend = categories
@@ -173,22 +179,11 @@ export default function Home() {
     lock(true);
     warn("");
     try {
-      const res = await fetch(api, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Mintflow": "1" },
-        body: JSON.stringify({ revision: version.current, data: d }),
-      });
-      if (!res.ok)
-        throw Error(
-          res.status === 409
-            ? "Data changed elsewhere. Close this window and reopen to edit the latest version."
-            : res.status === 401
-              ? "Sign in to the private site before saving."
-              : res.status === 413
-                ? "Ledger full. Export your records before reducing history."
-                : "Check your details and try again.",
-        );
-      set((await res.json()) as typeof record);
+      const commit = () => writeLedger(localStorage, version.current, d);
+      const next = navigator.locks
+        ? await navigator.locks.request("mintflow-save", commit)
+        : commit();
+      set(next);
       msg("");
       open("");
       return true;
@@ -223,7 +218,7 @@ export default function Home() {
       v = (k: string) => Math.round(Number(str(k)) * 100);
     const d = structuredClone(base),
       id = edit.id || crypto.randomUUID(),
-      title = str("title"),
+      title = str("title") || str("category"),
       category = str("category");
     if (modal === "Transaction") {
       const date = str("date"),
@@ -317,9 +312,7 @@ export default function Home() {
       <button
         className="progress"
         key={b.id}
-        onClick={() =>
-          dialog(sample ? "Start tracking" : goal ? "Goal" : "Budget", b)
-        }
+        onClick={() => dialog(goal ? "Goal" : "Budget", b)}
       >
         <span className="badge" style={{ color, background: color + "19" }}>
           <Icon />
@@ -393,10 +386,10 @@ export default function Home() {
             </button>
             <button
               className="avatar"
-              title="Profile"
-              onClick={() => dialog("Profile")}
+              title="Data & backup"
+              onClick={() => dialog("Data & backup")}
             >
-              EV
+              <Settings />
             </button>
           </div>
         </div>
@@ -405,21 +398,7 @@ export default function Home() {
         <div className="heading between">
           <div>
             <h1>{page === 0 ? "Financial overview" : tabs[page]}</h1>
-            <div className="sub">
-              {sample ? (
-                <button
-                  className="link"
-                  onClick={() => dialog("Start tracking")}
-                >
-                  Sample data · Start tracking <ArrowRight />
-                </button>
-              ) : (
-                status || "Personal workspace · INR"
-              )}
-              {sample && status && status !== "Sign in required"
-                ? " · " + status
-                : ""}
-            </div>
+            <div className="sub">{status || "Saved in this browser · INR"}</div>
           </div>
           <div className="actions">
             {page !== 3 && (
@@ -427,6 +406,15 @@ export default function Home() {
                 <CalendarDays />
                 {monthName(month)}
                 <ChevronDown />
+              </button>
+            )}
+            {page !== 2 && page !== 3 && (
+              <button
+                className="income"
+                onClick={() => dialog("Transaction", { income: true })}
+              >
+                <Plus />
+                Add income
               </button>
             )}
             <button
@@ -438,7 +426,7 @@ export default function Home() {
               }
             >
               <Plus />
-              Add {page === 2 ? "budget" : page === 3 ? "goal" : "transaction"}
+              Add {page === 2 ? "budget" : page === 3 ? "goal" : "expense"}
             </button>
           </div>
         </div>
@@ -460,7 +448,11 @@ export default function Home() {
                       <span className="badge">
                         <I />
                       </span>
-                      {["Net savings", "Total income", "Total expenses"][i]}
+                      {
+                        ["Monthly balance", "Total income", "Spent this month"][
+                          i
+                        ]
+                      }
                       {!i && (
                         <button
                           title="Toggle amounts"
@@ -679,7 +671,28 @@ export default function Home() {
                         <b>{Math.round((v / out) * 100)}%</b>
                       </button>
                     ))}
-                    {!out && "No expenses yet"}
+                    {!out && (
+                      <>
+                        <small>Quick add</small>
+                        {[0, 4, 6, 2, 1].map((i) => {
+                          const I = cats[i];
+                          return (
+                            <button
+                              key={i}
+                              onClick={() =>
+                                dialog("Transaction", {
+                                  category: categories[i],
+                                })
+                              }
+                            >
+                              <I style={{ color: colors[i] }} />
+                              {categories[i]}
+                              <b>+</b>
+                            </button>
+                          );
+                        })}
+                      </>
+                    )}
                   </div>
                 </div>
               </section>
@@ -726,6 +739,9 @@ export default function Home() {
                       "Salary",
                       "Freelance",
                       "Interest",
+                      "Allowance",
+                      "Business",
+                      "Gift",
                     ].map((x) => (
                       <option key={x}>{x}</option>
                     ))}
@@ -740,7 +756,7 @@ export default function Home() {
                   </label>
                 </div>
               )}
-              {!list.length && <p>No matching transactions.</p>}
+              {!list.length && <p>{data.entries.length ? "No matching transactions." : "Add your first income or expense to see it here."}</p>}
               {list.slice(0, page === 0 ? 5 : undefined).map((e) => {
                 const i = categories.indexOf(e.category),
                   Icon = cats[i] || Briefcase,
@@ -751,7 +767,7 @@ export default function Home() {
                     className="row"
                     onClick={() =>
                       dialog(
-                        sample ? "Start tracking" : "Transaction",
+                        "Transaction",
                         data.entries.find((x) => x.id === e.id),
                       )
                     }
@@ -878,21 +894,61 @@ export default function Home() {
                   Done
                 </button>
               </>
-            ) : modal === "Profile" ? (
+            ) : modal === "Data & backup" ? (
               <>
-                <h2>Elango V</h2>
-                <p>Private workspace · Indian rupees · India time</p>
                 <p>
-                  {sample
-                    ? "Viewing sample records"
-                    : status || "Cloud sync active · checks every 5 seconds"}
+                  Records stay in this browser profile. Anyone using this
+                  profile can see them. Download a backup before clearing site
+                  data or changing devices.
                 </p>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    const a = document.createElement("a");
+                    a.href = URL.createObjectURL(
+                      new Blob([JSON.stringify({ mintflow: 1, data })], {
+                        type: "application/json",
+                      }),
+                    );
+                    a.download = "Mintflow-" + today() + ".json";
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+                  }}
+                >
+                  <Download />
+                  Download backup
+                </button>
+                <label>
+                  Restore a Mintflow backup
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!f) return;
+                      try {
+                        if (f.size > 10000000) throw Error();
+                        const d = parseBackup(await f.text());
+                        if (
+                          confirm(
+                            "Replace all records in this browser with the backup containing " +
+                              d.entries.length +
+                              " transactions?",
+                          )
+                        )
+                          await save(d);
+                      } catch {
+                        warn(
+                          "Invalid Mintflow backup. Your records have not changed.",
+                        );
+                      }
+                    }}
+                  />
+                </label>
                 <button className="link" onClick={() => navigate(4)}>
                   Open reports <ArrowRight />
                 </button>
-                <a href="/signout-with-chatgpt" target="_top">
-                  Sign out
-                </a>
               </>
             ) : modal === "Notifications" ? (
               <>
@@ -909,28 +965,8 @@ export default function Home() {
                   Manage budgets <ArrowRight />
                 </button>
               </>
-            ) : modal === "Start tracking" ? (
-              <>
-                <p>
-                  Start with an empty ledger. All sample transactions, goals and
-                  budgets will disappear.
-                </p>
-                <button
-                  className="primary"
-                  disabled={busy}
-                  onClick={() => save(empty)}
-                >
-                  Start with ₹0
-                </button>
-              </>
             ) : (
               <form onSubmit={submit}>
-                {sample && (
-                  <small>
-                    Saving your first item starts a fresh ledger without the
-                    sample data.
-                  </small>
-                )}
                 {modal === "Transaction" && (
                   <>
                     <select
@@ -949,7 +985,12 @@ export default function Home() {
                     {modal === "Goal" ? "Goal name" : "Description"}
                     <input
                       name="title"
-                      required
+                      required={modal === "Goal"}
+                      placeholder={
+                        modal === "Goal"
+                          ? "e.g. New laptop"
+                          : "Optional, defaults to category"
+                      }
                       pattern=".*\S.*"
                       maxLength={90}
                       defaultValue={edit.title}
@@ -962,10 +1003,20 @@ export default function Home() {
                     <select
                       key={kind}
                       name="category"
-                      defaultValue={edit.category || edit.title}
+                      defaultValue={
+                        modal === "Budget" ? edit.title : edit.category
+                      }
                     >
                       {(kind === "Income"
-                        ? ["Salary", "Freelance", "Interest", "Other"]
+                        ? [
+                            "Salary",
+                            "Freelance",
+                            "Interest",
+                            "Allowance",
+                            "Business",
+                            "Gift",
+                            "Other",
+                          ]
                         : categories
                       )
                         .filter(
@@ -1066,11 +1117,6 @@ export default function Home() {
               </form>
             )}
             {error && <p role="alert">{error}</p>}
-            {status === "Sign in required" && (
-              <a target="_top" href="/signin-with-chatgpt?return_to=/">
-                Sign in to save
-              </a>
-            )}
           </section>
         </div>
       )}

@@ -751,3 +751,50 @@ p[role="alert"] {
     display: inline;
   }
 }
+.actions .income {
+  color: #09795d;
+  background: #e7f8f1;
+  border-color: #c7ebde;
+}
+.actions .income:hover {
+  background: #d2f1e5;
+}
+.avatar {
+  background: #f6f7f9;
+  color: #505563;
+}
+.ring strong {
+  max-width: 68%;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+@media (max-width: 980px) {
+  .heading {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 680px) {
+  .heading .actions {
+    flex-wrap: wrap;
+  }
+  .heading .actions .date {
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+  .date svg:last-child {
+    display: block;
+  }
+  .heading .actions button {
+    font-size: 14px;
+  }
+  .key button {
+    white-space: normal;
+    text-align: left;
+  }
+  .metrics .metric h2 {
+    font-size: clamp(17px, 5.7vw, 24px);
+  }
+  .metric.m0 h2 {
+    font-size: 30px;
+  }
+}

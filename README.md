@@ -1,23 +1,20 @@
 # Mintflow
 
-[Open the private dashboard](https://mintflow-elango.olivepesto32.chatgpt.site/)
+[Open Mintflow](https://mintflow-elango.olivepesto32.chatgpt.site/)
 
-A responsive INR expense tracker built with React, TypeScript, Vinext, Cloudflare Workers and D1. Choose **Start tracking** or save a first item to replace the read-only demonstration with a personal ledger.
+A personal INR expense tracker for anyone. Open the dashboard without registering and start with ₹0.
 
-- Record income and expenses by category, date and payment method. Search, filter and edit entries.
-- Set monthly spending limits with alerts at 80%, track savings goals separately and explore 3, 6 or 12 months of cash flow.
-- Export filtered CSV statements. The all-dates view lists original entries once. Monthly views include scheduled occurrences, including future dates. A series edit or deletion affects every occurrence.
-- Amounts use integer paise. Default dates follow India time. Active tabs check for updates every five seconds. This is manual entry without bank integration.
+- Add income or expenses. Choose categories such as Food & Dining, Movies, Medicine, Transport or Groceries. A description is optional.
+- Choose a month to see income, spending, balance and category shares. Cash flow covers 3, 6 or 12 months.
+- Review budgets and alerts, track separate savings goals, search and edit transactions or export CSV.
+- Monthly recurring entries count in the selected month, including planned dates. Edits and deletions affect the series. All dates lists original records once.
+
+## Privacy and backups
+
+Records stay in localStorage for this site in the current browser profile. Open tabs update together. Different browsers and devices have separate records. Anyone using the same profile can see its ledger. Clearing browser data or closing a private session can erase entries. Use **Settings → Download backup** and restore the JSON on another device. Keep backups private. CSV is for reporting.
+
+The public app has no ledger API or bank connection. Historic database migrations are retained for the original private deployment. The app does not read those records.
 
 ## Development
 
-Use Node 22.18+ and npm. Run `npm ci`, `node --experimental-strip-types --test tests/*.mjs`, `npx tsc --noEmit` and `npm run build`. For a local D1 preview, apply the initial SQL migration once:
-
-```sh
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file "$(ls drizzle/0000*.sql)"
-npm run dev
-```
-
-The unauthenticated local preview shows sample data. Storage tests exercise the actual route with simulated identities and SQLite. Production requires a private Sites deployment with the DB binding and trusted identity headers. Never expose this Worker directly to requests with spoofable identity headers. Each user has a separate versioned ledger capped at 1.8 MB. Stale writes return HTTP 409. Export CSV periodically for independent records.
-
-GitHub stores the source. Site publication is separate from GitHub pushes. No transaction data or credentials belong in source control.
+Use Node 22.18+ and npm. Install with `npm ci`, start with `npm run dev`, and build with `npm run build`. Run `node --experimental-strip-types --test tests/*.mjs` and `npx tsc --noEmit` for verification. GitHub and Sites publication are separate.

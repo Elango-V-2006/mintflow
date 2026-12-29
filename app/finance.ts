@@ -21,11 +21,14 @@ export const categories = [
   "Shopping",
   "Transport",
   "Bills & Utilities",
-  "Entertainment",
+  "Movies",
   "Housing",
-  "Health",
+  "Medicine",
   "Education",
   "Other",
+  "Groceries",
+  "Entertainment",
+  "Healthcare",
 ];
 export const colors = [
   "#ff6847",
@@ -37,6 +40,9 @@ export const colors = [
   "#85bc55",
   "#bb8857",
   "#a6aabd",
+  "#42a5dc",
+  "#d35f91",
+  "#347f78",
 ];
 export const today = () =>
   new Date(Date.now() + 19800000).toISOString().slice(0, 10);
