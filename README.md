@@ -7,7 +7,16 @@ A personal INR expense tracker for anyone. Open the dashboard without registerin
 - Add income or expenses. Choose categories such as Food & Dining, Movies, Medicine, Transport or Groceries. A description is optional.
 - Choose a month to see income, spending, balance and category shares. Cash flow covers 3, 6 or 12 months.
 - Review budgets and alerts, track separate savings goals, search and edit transactions or export CSV.
-- Monthly recurring entries count in the selected month, including planned dates. Edits and deletions affect the series. All dates lists original records once.
+- Monthly recurring entries count in the selected month, including planned dates. Edits and deletions affect the series. The **All dates** view lists each original record once.
+
+## Check a monthly balance
+
+In an empty month, record ₹10,000 of income and two expenses of ₹750 for groceries and ₹250 for transport. The dashboard should show ₹1,000 spent, ₹9,000 remaining and a 75% grocery share of expenses.
+
+| Area | Implementation | Tests |
+| --- | --- | --- |
+| Calculations | [Finance logic](./app/finance.ts) | [Monthly totals and categories](./tests/finance.test.mjs) |
+| Persistence | [Browser storage](./app/storage.ts) | [Storage behavior](./tests/storage.test.mjs) |
 
 ## Privacy and backups
 
